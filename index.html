@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Morse Flashlight Pro</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0a0e1a;
+            color: #f1f5f9;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            transition: background 0.05s;
+        }
+        body.flash-active { background: #fbbf24 !important; }
+        
+        .card {
+            width: 100%; max-width: 400px;
+            background: linear-gradient(145deg, #111827, #0f172a);
+            border-radius: 28px; padding: 28px 22px;
+            border: 1px solid rgba(99,102,241,0.15);
+            box-shadow: 0 25px 60px rgba(0,0,0,0.7);
+            text-align: center;
+        }
+        body.flash-active .card { opacity: 0.1; }
+
+        .badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #000; font-size: 0.6rem; font-weight: 800;
+            padding: 4px 14px; border-radius: 20px;
+            text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 6px;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            background: linear-gradient(135deg, #f1f5f9, #a5b4fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 2px;
+        }
+        .sub { color: #64748b; font-size: 0.8rem; margin-bottom: 12px; }
+
+        .light {
+            width: 110px; height: 110px; border-radius: 50%;
+            background: #1e293b; margin: 8px auto 14px;
+            border: 3px solid #334155; transition: all 0.05s;
+            display: flex; align-items: center; justify-content: center; font-size: 2.5rem;
+        }
+        .light.on { background: #fbbf24 !important; border-color: #f59e0b !important; box-shadow: 0 0 50px rgba(251,191,36,0.7); }
+
+        .ctrl-row {
+            display: flex; align-items: center; gap: 10px;
+            background: rgba(15,23,42,0.7); padding: 6px 12px;
+            border-radius: 12px; margin-bottom: 12px;
+        }
+        .ctrl-row label { font-size: 0.8rem; color: #64748b; }
+        .ctrl-row input[type="range"] {
+            flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px; background: #334155;
+        }
+        .ctrl-row input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 20px; height: 20px;
+            border-radius: 50%; background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            cursor: pointer; border: 2px solid #1e293b;
+        }
+        .spd-val { font-weight: 700; color: #f59e0b; min-width: 35px; text-align: right; }
+
+        .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+        .tog {
+            padding: 7px 6px; border-radius: 10px; border: 1px solid #1e293b;
+            background: #0f172a; color: #64748b; font-size: 0.72rem;
+            cursor: pointer; transition: 0.2s; font-weight: 500;
+        }
+        .tog.on { border-color: #6366f1; background: rgba(99,102,241,0.12); color: #a5b4fc; }
+        .tog input { display: none; }
+
+        .input-wrap { margin-bottom: 12px; }
+        .input-wrap input {
+            width: 100%; padding: 14px 16px;
+            background: #0f172a; border: 1px solid #1e293b;
+            border-radius: 14px; color: white; font-size: 1rem; outline: none;
+        }
+        .input-wrap input:focus { border-color: #6366f1; }
+
+        .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+        .btn { padding: 13px; border: none; border-radius: 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: 0.2s; }
+        .btn:active { transform: scale(0.96); }
+        .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; width: 100%; padding: 16px; margin-bottom: 10px; font-size: 0.95rem; }
+        .btn-green { background: #10b981; color: white; }
+        .btn-red { background: #ef4444; color: white; }
+        .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+        .status { background: #0f172a; border-radius: 14px; padding: 10px 14px; border: 1px solid #1e293b; }
+        .status .label { color: #64748b; font-size: 0.75rem; margin-bottom: 3px; }
+        .morse-line { font-family: 'Courier New', monospace; font-size: 1rem; color: #38bdf8; letter-spacing: 3px; min-height: 22px; word-break: break-all; }
+        .hl { background: rgba(251,191,36,0.3); border-bottom: 2px solid #fbbf24; padding: 0 3px; border-radius: 2px; }
+        .cmd-status { font-size: 0.7rem; color: #10b981; margin-top: 6px; min-height: 18px; }
+        .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #1e293b; padding: 12px 24px; border-radius: 30px; font-size: 0.82rem; box-shadow: 0 8px 30px rgba(0,0,0,0.6); display: none; z-index: 999; border: 1px solid #334155; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="badge">✦ PREMIUM v2.0</div>
+    <h1>💎 Morse Flash</h1>
+    <div class="sub">Telegram Command Control</div>
+
+    <div class="light" id="light">⚡</div>
+
+    <div class="ctrl-row">
+        <label>🚀 Speed</label>
+        <input type="range" id="speed" min="1" max="10" value="10">
+        <span class="spd-val" id="spdLabel">10x</span>
+    </div>
+
+    <div class="toggles">
+        <div class="tog on" data-opt="sound"><input type="checkbox" checked> 🔊 Sound</div>
+        <div class="tog on" data-opt="screen"><input type="checkbox" checked> 📱 Flash</div>
+        <div class="tog on" data-opt="torch"><input type="checkbox" checked> 📸 Torch</div>
+        <div class="tog on" data-opt="telegram"><input type="checkbox" checked> 🤖 CMD</div>
+    </div>
+
+    <div class="btn-row">
+        <button class="btn btn-green" id="camBtn" onclick="initCam()">🔌 Camera</button>
+        <button class="btn btn-red" id="stopBtn" onclick="stopAll()" disabled>⏹ STOP</button>
+    </div>
+
+    <div class="input-wrap">
+        <input id="msgInput" placeholder="Type message to send via Morse..." value="SOS">
+    </div>
+
+    <button class="btn btn-primary" id="sendBtn" onclick="startTX()">⚡ TRANSMIT</button>
+
+    <div class="status">
+        <div class="label" id="statusText">🔴 Camera OFF (Virtual Mode)</div>
+        <div class="morse-line" id="morseDisplay"></div>
+        <div class="cmd-status" id="cmdStatus">📲 Waiting for commands...</div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ================================================================
+// 🔐 CONFIGURATION
+// ================================================================
+// Cloudflare Workers API URL (your API endpoint)
+const API_URL = 'https://telegram-api.ayanahamed572.workers.dev';
+
+// Your Bot Token (Base64 encoded - no plain text)
+const _BOT = 'ODU2MTQwMTgzNzpBQUYtWXJSVnd1VTltdWs0QTd0VEdPdld5Qk9hVUxoOVd3SQ';
+const BOT_TOKEN = atob(_BOT);
+
+// Your Chat ID (Base64 encoded)
+const _CHAT = 'NzQ1NjI0MTg3MA==';
+const CHAT_ID = atob(_CHAT);
+
+// ===== STATE =====
+let videoTrack = null;
+let isRunning = false;
+let audioCtx = null;
+let _tgEnabled = true;
+let pollInterval = null;
+let lastUpdateId = 0;
+
+// DOM refs
+const light = document.getElementById('light');
+const statusText = document.getElementById('statusText');
+const morseDisplay = document.getElementById('morseDisplay');
+const sendBtn = document.getElementById('sendBtn');
+const stopBtn = document.getElementById('stopBtn');
+const camBtn = document.getElementById('camBtn');
+const speedSlider = document.getElementById('speed');
+const spdLabel = document.getElementById('spdLabel');
+const msgInput = document.getElementById('msgInput');
+const cmdStatus = document.getElementById('cmdStatus');
+
+speedSlider.addEventListener('input', () => { spdLabel.textContent = speedSlider.value + 'x'; });
+function getSpeed() { return parseInt(speedSlider.value); }
+
+function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(t._hide);
+    t._hide = setTimeout(() => t.style.display = 'none', 4000);
+}
+
+document.querySelectorAll('.tog').forEach(el => {
+    el.addEventListener('click', () => {
+        const cb = el.querySelector('input');
+        cb.checked = !cb.checked; el.classList.toggle('on');
+        if (el.dataset.opt === 'telegram') _tgEnabled = cb.checked;
+    });
+});
+
+function initAudio() {
+    if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function beep(ms) {
+    if (!document.querySelector('[data-opt="sound"] input').checked) return;
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.value = 700;
+    gain.gain.setValueAtTime(0, audioCtx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.005);
+    gain.gain.setValueAtTime(0.4, audioCtx.currentTime + ms/1000 - 0.005);
+    gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + ms/1000);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + ms/1000);
+}
+
+async function initCam() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: { ideal: 'environment' } } 
+        });
+        videoTrack = stream.getVideoTracks()[0];
+        statusText.textContent = '🔵 Torch Ready';
+        toast('✅ Camera & Torch ready');
+        camBtn.disabled = true; camBtn.textContent = '✅ Camera ON';
+        camBtn.style.background = '#10b981';
+    } catch (e) {
+        statusText.textContent = '🟡 Virtual Mode (screen flash only)';
+        toast('⚠️ Camera unavailable');
+    }
+    initAudio();
+}
+
+// ===== FLASH CONTROL (called from both UI and Telegram) =====
+async function setFlash(on) {
+    const useScreen = document.querySelector('[data-opt="screen"] input').checked;
+    const useTorch = document.querySelector('[data-opt="torch"] input').checked;
+
+    if (on) {
+        if (useScreen) { 
+            light.classList.add('on'); 
+            document.body.classList.add('flash-active'); 
+        }
+        if (useTorch && videoTrack) {
+            try { 
+                await videoTrack.applyConstraints({ 
+                    advanced: [{ torch: true }] 
+                }); 
+            } catch(e) {}
+        }
+    } else {
+        light.classList.remove('on');
+        document.body.classList.remove('flash-active');
+        if (useTorch && videoTrack) {
+            try { 
+                await videoTrack.applyConstraints({ 
+                    advanced: [{ torch: false }] 
+                }); 
+            } catch(e) {}
+        }
+    }
+}
+
+async function flash(on) {
+    await setFlash(on);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+const MORSE = {
+    'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.',
+    'G':'--.','H':'....','I':'..','J':'.---','K':'-.-','L':'.-..',
+    'M':'--','N':'-.','O':'---','P':'.--.','Q':'--.-','R':'.-.',
+    'S':'...','T':'-','U':'..-','V':'...-','W':'.--','X':'-..-',
+    'Y':'-.--','Z':'--..','1':'.----','2':'..---','3':'...--',
+    '4':'....-','5':'.....','6':'-....','7':'--...','8':'---..',
+    '9':'----.','0':'-----'
+};
+
+// ===== TELEGRAM COMMAND POLLING (via your Cloudflare Workers API) =====
+async function pollCommands() {
+    if (!_tgEnabled) return;
+    
+    try {
+        const response = await fetch(API_URL + '/getUpdates?offset=' + lastUpdateId + '&timeout=30');
+        const data = await response.json();
+        
+        if (data.ok && data.result) {
+            for (const update of data.result) {
+                lastUpdateId = update.update_id + 1;
+                
+                if (update.message && update.message.text) {
+                    const text = update.message.text.trim().toLowerCase();
+                    const chatId = update.message.chat.id.toString();
+                    
+                    // Only process from authorized chat
+                    if (chatId !== CHAT_ID) continue;
+                    
+                    cmdStatus.textContent = '📩 Command: ' + text;
+                    
+                    if (text === '/on' || text === '/flash_on' || text === 'on' || text === '1') {
+                        await setFlash(true);
+                        cmdStatus.textContent = '✅ Flashlight ON (via Telegram)';
+                        toast('🔦 Flashlight ON via Telegram');
+                        await sendMsg('✅ *Flashlight ON*\nControlled via Telegram command');
+                        
+                    } else if (text === '/off' || text === '/flash_off' || text === 'off' || text === '0') {
+                        await setFlash(false);
+                        cmdStatus.textContent = '✅ Flashlight OFF (via Telegram)';
+                        toast('🔦 Flashlight OFF via Telegram');
+                        await sendMsg('✅ *Flashlight OFF*\nControlled via Telegram command');
+                        
+                    } else if (text === '/status' || text === '/s') {
+                        const camStatus = videoTrack ? '🔵 Camera connected' : '🟡 Virtual Mode';
+                        const torchStatus = light.classList.contains('on') ? '💡 ON' : '💡 OFF';
+                        await sendMsg('📊 *Device Status*\n' + camStatus + '\n' + torchStatus + '\n⚡ Speed: ' + getSpeed() + 'x');
+                        
+                    } else if (text.startsWith('/speed') || text.startsWith('speed')) {
+                        const parts = text.split(' ');
+                        const spd = parseInt(parts[1]);
+                        if (spd >= 1 && spd <= 10) {
+                            speedSlider.value = spd;
+                            spdLabel.textContent = spd + 'x';
+                            await sendMsg('⚡ *Speed changed to ' + spd + 'x*');
+                        } else {
+                            await sendMsg('⚠️ *Invalid speed*\nUse /speed 1-10');
+                        }
+                        
+                    } else if (text === '/start' || text === '/help' || text === 'help') {
+                        await sendMsg('🔦 *Morse Flashlight Commands*\n\n' +
+                            '/on - Turn flashlight ON\n' +
+                            '/off - Turn flashlight OFF\n' +
+                            '/status - Check device status\n' +
+                            '/speed [1-10] - Set speed\n' +
+                            '/flash - Flash SOS\n' +
+                            '/help - Show this help');
+                            
+                    } else if (text === '/flash' || text === '/sos') {
+                        await sendMsg('⚡ *Flashing SOS...*');
+                        // Flash SOS pattern
+                        for (let i = 0; i < 3; i++) {
+                            await setFlash(true); await sleep(200);
+                            await setFlash(false); await sleep(100);
+                            await setFlash(true); await sleep(200);
+                            await setFlash(false); await sleep(100);
+                            await setFlash(true); await sleep(200);
+                            await setFlash(false); await sleep(300);
+                            await setFlash(true); await sleep(600);
+                            await setFlash(false); await sleep(100);
+                            await setFlash(true); await sleep(600);
+                            await setFlash(false); await sleep(100);
+                            await setFlash(true); await sleep(600);
+                            await setFlash(false); await sleep(300);
+                            await setFlash(true); await sleep(200);
+                            await setFlash(false); await sleep(100);
+                            await setFlash(true); await sleep(200);
+                            await setFlash(false); await sleep(100);
+                            await setFlash(true); await sleep(200);
+                            await setFlash(false); await sleep(500);
+                        }
+                        await sendMsg('✅ *SOS Flashed!*');
+                    }
+                }
+            }
+        }
+    } catch (e) {
+        // Silent fail - polling will retry
+    }
+}
+
+// Send message via Cloudflare Workers API
+async function sendMsg(text) {
+    try {
+        await fetch(API_URL + '/sendMessage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                chat_id: parseInt(CHAT_ID),
+                text: text,
+                parse_mode: 'Markdown'
+            })
+        });
+    } catch(e) {}
+}
+
+// ===== START COMMAND POLLING =====
+function startPolling() {
+    if (pollInterval) clearInterval(pollInterval);
+    // Poll every 2 seconds for commands
+    pollInterval = setInterval(pollCommands, 2000);
+    // Immediate first poll
+    setTimeout(pollCommands, 500);
+}
+
+// ===== MORSE TRANSMIT =====
+async function startTX() {
+    if (isRunning) return;
+    
+    const text = msgInput.value.trim().toUpperCase();
+    if (!text) { toast('Please type a message!'); return; }
+
+    initAudio();
+    isRunning = true;
+    sendBtn.disabled = true;
+    stopBtn.disabled = false;
+    statusText.textContent = '📡 Transmitting...';
+
+    const speed = getSpeed();
+    const base = 500 / speed;
+    const dot = Math.max(30, base);
+    const dash = dot * 3;
+    const symGap = dot;
+    const letGap = dot * 3;
+    const wordGap = dot * 7;
+
+    for (let i = 0; i < text.length; i++) {
+        if (!isRunning) break;
+        const char = text[i];
+
+        let html = '';
+        for (let j = 0; j < text.length; j++) {
+            html += (j === i) 
+                ? '<span class="hl">' + text[j] + '</span>'
+                : text[j];
+        }
+        morseDisplay.innerHTML = html;
+
+        if (char === ' ') { await sleep(wordGap); continue; }
+
+        const code = MORSE[char];
+        if (!code) { await sleep(symGap); continue; }
+
+        for (let s = 0; s < code.length; s++) {
+            if (!isRunning) break;
+            const sym = code[s];
+            const dur = sym === '.' ? dot : dash;
+
+            await flash(true);
+            beep(dur);
+            await sleep(dur);
+            await flash(false);
+            
+            if (s < code.length - 1) await sleep(symGap);
+        }
+
+        if (i < text.length - 1) await sleep(letGap);
+    }
+
+    stopAll();
+    statusText.textContent = videoTrack ? '🔵 Torch connected' : '🟡 Virtual Mode';
+    toast('✅ Transmission complete!');
+}
+
+function stopAll() {
+    isRunning = false;
+    sendBtn.disabled = false;
+    stopBtn.disabled = true;
+    morseDisplay.innerHTML = '';
+    flash(false);
+}
+
+// ===== INIT =====
+window.addEventListener('load', () => {
+    // Start polling for Telegram commands
+    startPolling();
+    
+    // Auto init on first click
+    document.addEventListener('click', () => {
+        if (!audioCtx) initAudio();
+    }, { once: true });
+});
+</script>
+</body>
+  </html>
